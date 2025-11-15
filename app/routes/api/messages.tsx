@@ -19,7 +19,8 @@ let messages: Array<Message> = [
 ];
 
 export async function getMyData(): Promise<Message[]> {
-    return Promise.resolve(messages);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    return messages;
 }
 
 export async function myServerFn(

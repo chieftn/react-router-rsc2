@@ -27,11 +27,18 @@ export async function myServerFn(
     prev: string | null,
     formData: FormData
 ): Promise<string> {
+    // Access form data using .get() method
+    const messageContent = formData.get('message') as string;
+    const userName = formData.get('user') as string || 'Anonymous';
+
+    console.log('Form data:', { messageContent, userName });
+    console.log('All form entries:', Object.fromEntries(formData.entries()));
+
     messages = [...messages, {
         id: Date.now(),
-        content: 'hello ' +  Date.now(),
-        timestamp: performance.now(), // this is dubm, this on server :)
-        user: 'me'
+        content: messageContent || 'Empty message',
+        timestamp: performance.now(),
+        user: userName
     }]
 
     return ''

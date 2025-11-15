@@ -1,8 +1,9 @@
 import * as React from 'react';
-import type { Message } from '../../api/messages';
+import type { Message as MessageType } from '../../api/messages';
+import { Message } from './message';
 
 interface ChatHistoryProps {
-    messages: Message[];
+    messages: MessageType[];
 }
 
 export const ChatHistory: React.FC<ChatHistoryProps> = ({ messages }) => {
@@ -46,9 +47,7 @@ export const ChatHistory: React.FC<ChatHistoryProps> = ({ messages }) => {
                                 <strong>{message.user}</strong> -{' '}
                                 {new Date(message.timestamp).toLocaleString()}
                             </div>
-                            <div style={{ fontSize: '14px' }}>
-                                {message.content}
-                            </div>
+                          <Message message={message}/>
                         </div>
                     ))}
                 </div>

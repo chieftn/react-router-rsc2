@@ -5,9 +5,14 @@ import {
   Outlet,
   ScrollRestoration,
 } from "react-router";
+import { scan } from "react-scan";
 
 import type { Route } from "./+types/root";
 import "./app.css";
+
+if (typeof window !== "undefined") {
+  scan();
+}
 
 export const links: Route.LinksFunction = () => [
   { rel: "preconnect", href: "https://fonts.googleapis.com" },

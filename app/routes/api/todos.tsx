@@ -17,7 +17,7 @@ let messages: Array<Todo> = [
 ];
 
 export async function getTodos(): Promise<Todo[]> {
-    // await new Promise(resolve => setTimeout(resolve, 500));
+    await new Promise(resolve => setTimeout(resolve, 500));
     return messages;
 }
 
@@ -25,7 +25,6 @@ export async function addTodo(
     prev: string | null,
     formData: FormData
 ): Promise<string> {
-    // Access form data using .get() method
     const name = formData.get('name') as string;
 
     messages = [...messages, {

@@ -6,6 +6,12 @@ import { addTodo } from '../../api/todos';
 export function AddTodoForm() {
     const [state, formAction, isPending] = useActionState(addTodo, '');
 
+    const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        formAction(formData);
+    }
+
     return (
         <div style={{
             border: '1px solid #ccc',
@@ -14,7 +20,7 @@ export function AddTodoForm() {
             backgroundColor: 'white',
         }}>
             <h2 style={{ marginTop: 0 }}>Add New Todo</h2>
-            <form action={formAction}>
+            <form onSubmit={onSubmit}>
                 <div style={{ marginBottom: '12px' }}>
                     <input
                         type="text"

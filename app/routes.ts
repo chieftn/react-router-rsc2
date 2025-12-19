@@ -1,8 +1,10 @@
-import { type RouteConfig, index, route } from "@react-router/dev/routes";
+import { type RouteConfig, index, route, layout } from "@react-router/dev/routes";
 
 export default [
-    index("routes/home.tsx"),
-    route('chatrsc', 'routes/chatRSC/index.tsx'),
+    layout("routes/_layout.tsx", [
+        index("routes/home.tsx"),
+        route('chatrsc', 'routes/chatRSC/index.tsx'),
+        route('todo', 'routes/optimistic/index.tsx')
+    ]),
     route('api/messages', 'routes/api.messages.tsx'),
-    route('todo', 'routes/optimistic/index.tsx')
 ] satisfies RouteConfig;

@@ -6,6 +6,7 @@ import {
   ScrollRestoration,
 } from "react-router";
 import { scan } from "react-scan";
+import TodoListServer from './routes/optimistic/components/TodoListServer';
 
 import type { Route } from "./+types/root";
 import "./app.css";

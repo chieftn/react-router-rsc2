@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createRoot, Root } from "react-dom/client";
+import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { InnerReactComponent } from "./InnerReactComponent";
 import "./PortalHostElement"; // Self-bootstrapping - registers <portal-host-element>
@@ -10,7 +10,7 @@ import "./PortalHostElement"; // Self-bootstrapping - registers <portal-host-ele
 const vanillaHtml = `
   <div style="border: 3px dashed #f59e0b; padding: 16px; border-radius: 8px; background: #fffbeb;">
     <div style="background: #f59e0b; color: white; padding: 8px 16px; border-radius: 6px; display: inline-block; margin-bottom: 12px; font-weight: bold;">
-      🥬 VANILLA HTML (dangerouslySetInnerHTML)
+      🥬 VANILLA HTML (via ref)
     </div>
     <p style="color: #92400e; margin: 0 0 12px 0;">
       This HTML contains a web component tag directly:
@@ -20,47 +20,28 @@ const vanillaHtml = `
 `;
 
 export default function ReactSandwichDemo() {
-  const innerRootRef = useRef<Root | null>(null);
   const vanillaContainerRef = useRef<HTMLDivElement>(null);
+  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
   // Shared state passed to inner React
   const [message, setMessage] = useState("Hello from the sandwich!");
   const [renderCount, setRenderCount] = useState(0);
 
-  // Inject vanilla HTML once (not on every render)
+  // Inject vanilla HTML once, then get portal target
   useEffect(() => {
     if (vanillaContainerRef.current && !vanillaContainerRef.current.innerHTML) {
       vanillaContainerRef.current.innerHTML = vanillaHtml;
+
+      // Get portal target after HTML is injected
+      setTimeout(() => {
+        const el = document.querySelector("portal-host-element") as any;
+        const target = el?.getPortalTarget?.();
+        if (target) {
+          setPortalTarget(target);
+        }
+      }, 0);
     }
   }, []);
-
-  // Create the inner React root and render
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      const el = document.querySelector("portal-host-element") as any;
-      const target = el?.getPortalTarget?.();
-      if (target && !innerRootRef.current) {
-        innerRootRef.current = createRoot(target);
-        innerRootRef.current.render(
-          <InnerReactComponent message={message} outerCount={renderCount} />
-        );
-      }
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-      innerRootRef.current?.unmount();
-      innerRootRef.current = null;
-    };
-  }, []);
-
-  // Re-render inner React when state changes
-  useEffect(() => {
-    if (innerRootRef.current) {
-      innerRootRef.current.render(
-        <InnerReactComponent message={message} outerCount={renderCount} />
-      );
-    }
-  }, [message, renderCount]);
 
   const handleRender = () => {
     setRenderCount(c => c + 1);
@@ -135,7 +116,11 @@ export default function ReactSandwichDemo() {
         {/* Vanilla HTML layer - injected once via ref */}
         <div ref={vanillaContainerRef} />
 
-        {/* Inner React is rendered via createRoot in useEffect */}
+        {/* Inner React via portal */}
+        {portalTarget && createPortal(
+          <InnerReactComponent message={message} outerCount={renderCount} />,
+          portalTarget
+        )}
 
         {/* Architecture explanation */}
         <div style={{
@@ -147,10 +132,10 @@ export default function ReactSandwichDemo() {
           <h3 style={{ margin: "0 0 8px 0" }}>How it works:</h3>
           <ol style={{ margin: 0, paddingLeft: "20px", lineHeight: "1.8" }}>
             <li><strong>Outer React</strong> - This component renders normally</li>
-            <li><strong>dangerouslySetInnerHTML</strong> - Injects raw HTML containing &lt;portal-host-element&gt;</li>
+            <li><strong>ref + innerHTML</strong> - Injects raw HTML once (not dangerouslySetInnerHTML)</li>
             <li><strong>Browser</strong> - Upgrades the custom element tag when JS loads</li>
-            <li><strong>createRoot()</strong> - Creates a separate React root inside the web component</li>
-            <li>⚠️ <em>Separate React tree - state sync done manually via useEffect</em></li>
+            <li><strong>createPortal()</strong> - Renders inner React into the web component</li>
+            <li>✅ <em>Same React tree - shared context, automatic updates!</em></li>
           </ol>
         </div>
       </div>

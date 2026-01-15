@@ -23,20 +23,14 @@ export default function ReactSandwichRoute() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    console.log("useEffect fired, starting dynamic import...");
-
     import("./ReactSandwichDemo")
       .then((mod) => {
-        console.log("Import succeeded, module:", mod);
         setDemo(() => mod.default);
       })
       .catch((err) => {
-        console.error("Import failed:", err);
         setError(err.message);
       });
   }, []);
-
-  console.log("Render - Demo:", Demo, "Error:", error);
 
   if (error) {
     return (

@@ -10,9 +10,6 @@
 
 import { PortalHostElement, registerPortalHostElement } from "./PortalHostElement";
 
-// Ensure web component is registered
-registerPortalHostElement();
-
 export interface VanillaContainerOptions {
   /** If provided, will spawn a worker for isolated React rendering */
   workerUrl?: string;
@@ -35,6 +32,9 @@ export class VanillaContainer {
   constructor(container: HTMLElement, options: VanillaContainerOptions = {}) {
     this.container = container;
     this.options = options;
+
+    // Register the web component on first use (safe since we're in browser here)
+    registerPortalHostElement();
 
     // Create and mount the web component
     this.portalHost = document.createElement('portal-host-element') as PortalHostElement;

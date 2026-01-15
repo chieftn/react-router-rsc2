@@ -9,7 +9,13 @@
  * 5. Native browser API, no dependencies
  */
 
-export class PortalHostElement extends HTMLElement {
+// Avoid "HTMLElement is not defined" during SSR
+const isBrowser = typeof window !== 'undefined';
+
+// Base class that works on server (does nothing) and client (extends HTMLElement)
+const BaseElement = isBrowser ? HTMLElement : (class {} as typeof HTMLElement);
+
+export class PortalHostElement extends BaseElement {
   private portalSlot: HTMLDivElement | null = null;
   private _useShadow: boolean = false;
 
@@ -157,12 +163,12 @@ declare global {
 
 // Register the custom element
 export function registerPortalHostElement() {
-  if (!customElements.get('portal-host-element')) {
+  if (isBrowser && !customElements.get('portal-host-element')) {
     customElements.define('portal-host-element', PortalHostElement);
   }
 }
 
 // Auto-register if in browser
-if (typeof window !== 'undefined') {
+if (isBrowser) {
   registerPortalHostElement();
 }

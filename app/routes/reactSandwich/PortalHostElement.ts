@@ -172,3 +172,18 @@ export function registerPortalHostElement() {
 if (isBrowser) {
   registerPortalHostElement();
 }
+
+// TypeScript JSX support for the custom element
+declare global {
+  namespace JSX {
+    interface IntrinsicElements {
+      'portal-host-element': React.DetailedHTMLProps<
+        React.HTMLAttributes<HTMLElement> & {
+          label?: string;
+          'use-shadow'?: boolean | '';
+        },
+        HTMLElement
+      >;
+    }
+  }
+}

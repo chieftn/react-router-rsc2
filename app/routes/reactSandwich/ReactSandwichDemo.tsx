@@ -1,67 +1,66 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { createRoot, Root } from "react-dom/client";
 import { Link } from "react-router";
-import { VanillaContainer } from "./VanillaContainer";
 import { InnerReactComponent } from "./InnerReactComponent";
+import "./PortalHostElement"; // Self-bootstrapping - registers <portal-host-element>
 
-type Mode = "portal" | "worker";
+// Raw HTML with web component directly inside
+const vanillaHtml = `
+  <div style="border: 3px dashed #f59e0b; padding: 16px; border-radius: 8px; background: #fffbeb;">
+    <div style="background: #f59e0b; color: white; padding: 8px 16px; border-radius: 6px; display: inline-block; margin-bottom: 12px; font-weight: bold;">
+      🥬 VANILLA HTML (dangerouslySetInnerHTML)
+    </div>
+    <p style="color: #92400e; margin: 0 0 12px 0;">
+      This HTML contains a web component tag directly:
+    </p>
+    <portal-host-element label="🧩 Web Component (in raw HTML)"></portal-host-element>
+  </div>
+`;
 
 export default function ReactSandwichDemo() {
-  const [mode, setMode] = useState<Mode>("portal");
+  const innerRootRef = useRef<Root | null>(null);
+  const vanillaContainerRef = useRef<HTMLDivElement>(null);
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const vanillaRef = useRef<VanillaContainer | null>(null);
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
-  const [workerReady, setWorkerReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Shared state
+  // Shared state passed to inner React
   const [message, setMessage] = useState("Hello from the sandwich!");
   const [renderCount, setRenderCount] = useState(0);
 
-  // Initialize VanillaContainer (now uses web component internally)
+  // Inject vanilla HTML once (not on every render)
   useEffect(() => {
-    if (!containerRef.current) return;
-
-    // Clean up previous instance
-    vanillaRef.current?.destroy();
-    setPortalTarget(null);
-    setWorkerReady(false);
-
-    const options = mode === "worker"
-      ? {
-          workerUrl: new URL('./worker.ts', import.meta.url).href,
-          label: "🧩 Web Component + Worker",
-          onReady: () => setWorkerReady(true),
-          onError: (err: string) => setError(err),
-        }
-      : {
-          label: "🧩 Web Component (Portal Host)",
-        };
-
-    const container = new VanillaContainer(containerRef.current, options);
-    vanillaRef.current = container;
-
-    // For portal mode, get the target after construction
-    if (mode === "portal") {
-      const target = container.getPortalTarget();
-      if (target) setPortalTarget(target);
+    if (vanillaContainerRef.current && !vanillaContainerRef.current.innerHTML) {
+      vanillaContainerRef.current.innerHTML = vanillaHtml;
     }
+  }, []);
 
+  // Create the inner React root and render
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const el = document.querySelector("portal-host-element") as any;
+      const target = el?.getPortalTarget?.();
+      if (target && !innerRootRef.current) {
+        innerRootRef.current = createRoot(target);
+        innerRootRef.current.render(
+          <InnerReactComponent message={message} outerCount={renderCount} />
+        );
+      }
+    }, 0);
     return () => {
-      vanillaRef.current?.destroy();
-      vanillaRef.current = null;
+      clearTimeout(timer);
+      innerRootRef.current?.unmount();
+      innerRootRef.current = null;
     };
-  }, [mode]);
+  }, []);
 
-  // Send renders to worker when in worker mode
+  // Re-render inner React when state changes
   useEffect(() => {
-    if (mode === "worker" && vanillaRef.current && workerReady) {
-      vanillaRef.current.render(message, renderCount);
+    if (innerRootRef.current) {
+      innerRootRef.current.render(
+        <InnerReactComponent message={message} outerCount={renderCount} />
+      );
     }
-  }, [mode, message, renderCount, workerReady]);
+  }, [message, renderCount]);
 
   const handleRender = () => {
     setRenderCount(c => c + 1);
@@ -90,54 +89,8 @@ export default function ReactSandwichDemo() {
 
         <h1 style={{ margin: "0 0 8px 0" }}>React Sandwich Demo</h1>
         <p style={{ color: "#666", marginBottom: "20px" }}>
-          VanillaContainer now uses &lt;portal-host-element&gt; web component internally.
+          Outer React → Web Component → Inner React (via portal)
         </p>
-
-        {/* Mode Toggle */}
-        <div style={{
-          background: "white",
-          padding: "16px",
-          borderRadius: "8px",
-          marginBottom: "20px"
-        }}>
-          <h3 style={{ margin: "0 0 12px 0" }}>Choose Mode</h3>
-          <div style={{ display: "flex", gap: "8px" }}>
-            <button
-              onClick={() => setMode("portal")}
-              style={{
-                flex: 1,
-                background: mode === "portal" ? "#38ef7d" : "#eee",
-                color: mode === "portal" ? "white" : "#666",
-                border: "none",
-                padding: "12px",
-                borderRadius: "6px",
-                cursor: "pointer",
-                fontWeight: "bold"
-              }}
-            >
-              🔗 Portal Mode
-              <br />
-              <small style={{ fontWeight: "normal", opacity: 0.8 }}>Same React, Full Interactivity</small>
-            </button>
-            <button
-              onClick={() => setMode("worker")}
-              style={{
-                flex: 1,
-                background: mode === "worker" ? "#667eea" : "#eee",
-                color: mode === "worker" ? "white" : "#666",
-                border: "none",
-                padding: "12px",
-                borderRadius: "6px",
-                cursor: "pointer",
-                fontWeight: "bold"
-              }}
-            >
-              ⚙️ Worker Mode
-              <br />
-              <small style={{ fontWeight: "normal", opacity: 0.8 }}>Separate React, Off-Thread</small>
-            </button>
-          </div>
-        </div>
 
         {/* Controls */}
         <div style={{
@@ -165,52 +118,24 @@ export default function ReactSandwichDemo() {
 
           <button
             onClick={handleRender}
-            disabled={mode === "worker" && !workerReady}
             style={{
-              background: (mode === "portal" || workerReady) ? "#667eea" : "#ccc",
+              background: "#667eea",
               color: "white",
               border: "none",
               padding: "12px 24px",
               borderRadius: "6px",
-              cursor: (mode === "portal" || workerReady) ? "pointer" : "not-allowed",
-              fontWeight: "bold",
-              marginRight: "8px"
+              cursor: "pointer",
+              fontWeight: "bold"
             }}
           >
             Trigger Render ({renderCount})
           </button>
-
-          {mode === "worker" && (
-            <span style={{
-              color: workerReady ? "#38ef7d" : "#ff6b6b",
-              fontSize: "14px"
-            }}>
-              {workerReady ? "✓ Worker Ready" : "⏳ Worker Loading..."}
-            </span>
-          )}
         </div>
 
-        {error && (
-          <div style={{
-            background: "#fee",
-            border: "1px solid #fcc",
-            padding: "12px",
-            borderRadius: "6px",
-            marginBottom: "16px",
-            color: "#c00"
-          }}>
-            <strong>Error:</strong> {error}
-          </div>
-        )}
+        {/* Vanilla HTML layer - injected once via ref */}
+        <div ref={vanillaContainerRef} />
 
-        {/* VanillaContainer mounts the web component here */}
-        <div ref={containerRef} style={{ background: "white" }} />
-
-        {/* Portal mode: render React into the web component's slot */}
-        {mode === "portal" && portalTarget && createPortal(
-          <InnerReactComponent message={message} outerCount={renderCount} />,
-          portalTarget
-        )}
+        {/* Inner React is rendered via createRoot in useEffect */}
 
         {/* Architecture explanation */}
         <div style={{
@@ -219,26 +144,14 @@ export default function ReactSandwichDemo() {
           background: "white",
           borderRadius: "8px"
         }}>
-          <h3 style={{ margin: "0 0 8px 0" }}>
-            {mode === "portal" ? "Portal Mode" : "Worker Mode"} - How it works:
-          </h3>
-          {mode === "portal" ? (
-            <ol style={{ margin: 0, paddingLeft: "20px", lineHeight: "1.8" }}>
-              <li><strong>Outer React</strong> - This component renders normally</li>
-              <li><strong>VanillaContainer</strong> - Creates &lt;portal-host-element&gt; web component</li>
-              <li><strong>Web Component</strong> - Provides a portal slot via getPortalTarget()</li>
-              <li><strong>createPortal()</strong> - Renders inner React into the slot</li>
-              <li>✅ <em>Same React instance - full interactivity!</em></li>
-            </ol>
-          ) : (
-            <ol style={{ margin: 0, paddingLeft: "20px", lineHeight: "1.8" }}>
-              <li><strong>Outer React</strong> - This component renders normally</li>
-              <li><strong>VanillaContainer</strong> - Creates web component + spawns Worker</li>
-              <li><strong>Web Worker</strong> - Runs separate React + renderToString()</li>
-              <li><strong>postMessage</strong> - Sends HTML back, injected into slot</li>
-              <li>⚠️ <em>Separate React - no interactivity (string only)!</em></li>
-            </ol>
-          )}
+          <h3 style={{ margin: "0 0 8px 0" }}>How it works:</h3>
+          <ol style={{ margin: 0, paddingLeft: "20px", lineHeight: "1.8" }}>
+            <li><strong>Outer React</strong> - This component renders normally</li>
+            <li><strong>dangerouslySetInnerHTML</strong> - Injects raw HTML containing &lt;portal-host-element&gt;</li>
+            <li><strong>Browser</strong> - Upgrades the custom element tag when JS loads</li>
+            <li><strong>createRoot()</strong> - Creates a separate React root inside the web component</li>
+            <li>⚠️ <em>Separate React tree - state sync done manually via useEffect</em></li>
+          </ol>
         </div>
       </div>
 

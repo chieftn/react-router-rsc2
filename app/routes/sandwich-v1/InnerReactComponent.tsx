@@ -80,10 +80,9 @@ export function InnerReactComponent({ message, outerCount }: InnerReactComponent
         </button>
       </div>
 
-      <small style={{ opacity: 0.9, display: 'block' }}>
-        This component renders via createPortal() into the vanilla layer,
-        but is part of the same React tree as the outer component!
-      </small>
+      <p style={{ margin: 0, fontSize: '12px', opacity: 0.8 }}>
+        This component has its own state, event handlers, and lifecycle!
+      </p>
     </div>
   );
 }

@@ -72,9 +72,12 @@ export default function ReactSandwichDemo() {
           🍞 OUTER REACT
         </div>
 
-        <h1 style={{ margin: "0 0 8px 0" }}>React Sandwich Demo</h1>
-        <p style={{ color: "#666", marginBottom: "20px" }}>
-          Outer React → Web Component → Inner React (via portal)
+        <h1 style={{ margin: "0 0 8px 0" }}>React Sandwich V1</h1>
+        <p style={{ color: "#666", marginBottom: "8px" }}>
+          Outer React → Web Component → Inner React (via createRoot)
+        </p>
+        <p style={{ color: "#999", marginBottom: "20px", fontSize: "14px" }}>
+          <strong>V1 Approach:</strong> Web component owns React - calls createRoot internally
         </p>
 
         {/* Controls */}
@@ -120,8 +123,6 @@ export default function ReactSandwichDemo() {
         {/* Vanilla HTML layer - injected once via ref */}
         <div ref={vanillaContainerRef} />
 
-        {/* React is auto-mounted by the web component via registry! */}
-
         {/* Architecture explanation */}
         <div style={{
           marginTop: "20px",
@@ -129,23 +130,27 @@ export default function ReactSandwichDemo() {
           background: "white",
           borderRadius: "8px"
         }}>
-          <h3 style={{ margin: "0 0 8px 0" }}>How it works:</h3>
+          <h3 style={{ margin: "0 0 8px 0" }}>How V1 works:</h3>
           <ol style={{ margin: 0, paddingLeft: "20px", lineHeight: "1.8" }}>
             <li><strong>Register</strong> - <code>PortalHostElement.register("InnerReact", Component)</code></li>
             <li><strong>HTML</strong> - <code>&lt;portal-host-element component="InnerReact" props="..."&gt;</code></li>
-            <li><strong>Web Component</strong> - Auto-mounts React via createRoot</li>
-            <li><strong>Updates</strong> - <code>element.updateProps()</code> re-renders</li>
-            <li>🚀 <em>Drop-in React components in raw HTML!</em></li>
+            <li><strong>Web Component</strong> - Calls <code>createRoot().render()</code> internally</li>
+            <li><strong>Updates</strong> - <code>element.updateProps()</code> triggers re-render</li>
           </ol>
+          <p style={{ margin: "12px 0 0 0", color: "#666", fontSize: "14px" }}>
+            ⚠️ <strong>Caveat:</strong> Web component imports React - not truly framework-agnostic
+          </p>
         </div>
       </div>
 
-      <div style={{ marginTop: "20px" }}>
-        <Link to="/" style={{ color: "#667eea", textDecoration: "none", fontWeight: "bold" }}>
+      <div style={{ marginTop: "20px", display: "flex", gap: "16px" }}>
+        <Link to="/sandwich-v2" style={{ color: "#667eea", textDecoration: "none", fontWeight: "bold" }}>
+          → Try V2 (Portal-based)
+        </Link>
+        <Link to="/" style={{ color: "#667eea", textDecoration: "none" }}>
           ← Back to Home
         </Link>
       </div>
     </div>
   );
 }
-

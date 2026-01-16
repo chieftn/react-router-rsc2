@@ -59,7 +59,7 @@ export class PortalHostElement extends BaseElement {
   connectedCallback() {
     console.log("connectedCallback, reactRoot:", this.reactRoot);
     this._useShadow = this.hasAttribute('use-shadow');
-    
+
     // Only render shell if we haven't already (attributeChangedCallback may have done it)
     if (!this.portalSlot) {
       this.render();
@@ -122,7 +122,7 @@ export class PortalHostElement extends BaseElement {
    */
   private mountComponent(name: string) {
     console.log("mountComponent:", name, "portalSlot:", this.portalSlot, "reactRoot:", this.reactRoot);
-    
+
     const Component = PortalHostElement.getComponent(name);
     if (!Component) {
       console.warn(`PortalHostElement: Component "${name}" not registered`);

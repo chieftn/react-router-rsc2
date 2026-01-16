@@ -1,11 +1,13 @@
 import { useState} from 'react';
 import { ChatResponse, responseHtml } from "./ChatResponse";
+import { PortalBridge } from "./PortalBridge";
 
 const ChatView: React.FC = () => {
     const [count, setCount] = useState(0);
 
     return (
         <div>
+            <PortalBridge />
             <div>
                 <span>React Component</span>
                 {Array.from({ length: count }, (_, i) => (

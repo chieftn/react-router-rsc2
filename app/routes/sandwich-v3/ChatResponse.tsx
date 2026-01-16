@@ -19,6 +19,10 @@ export const responseHtml = `
       label="🧩 Event-Driven Portal"
       component="ChatResponseInner"
     ></react-portal-wrapper>
+    <react-portal-wrapper
+      label="🧩 Event-Driven Portal"
+      component="ChatResponseInner"
+    ></react-portal-wrapper>
   </div>
 `;
 
@@ -38,10 +42,5 @@ export const ChatResponse: React.FC<ChatResponseProps> = ({ response }) => {
     }
   }, [response?.html]);
 
-  return (
-    <>
-      <PortalBridge />
-      <div ref={containerRef} />
-    </>
-  );
+  return <div ref={containerRef} />;
 };

@@ -1,4 +1,5 @@
 import { useState} from 'react';
+import "./ReactWrapper"; // registers the custom element
 import { ChatResponse, responseHtml } from "./ChatResponse";
 import { PortalBridge } from "./PortalBridge";
 

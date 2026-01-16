@@ -1,5 +1,4 @@
 import { useRef, useEffect } from "react";
-import "./ReactWrapper"; // registers the custom element
 import { PortalBridge } from "./PortalBridge";
 import { ChatResponseInner } from "./ChatResponseInner";
 
@@ -15,10 +14,6 @@ export const responseHtml = `
     <p style="color: #92400e; margin: 0 0 12px 0;">
       This web component emits an event, React listens and portals in:
     </p>
-    <react-portal-wrapper
-      label="🧩 Event-Driven Portal"
-      component="ChatResponseInner"
-    ></react-portal-wrapper>
     <react-portal-wrapper
       label="🧩 Event-Driven Portal"
       component="ChatResponseInner"

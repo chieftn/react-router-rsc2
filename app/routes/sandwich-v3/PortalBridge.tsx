@@ -1,117 +1,70 @@
 /**
- * PortalBridge - React component that listens to ReactWrapper events
- * and renders portals for each mounted web component.
+ * PortalBridge (Suspense) - Uses React.lazy() and Suspense for lazy loading
  *
  * Usage:
- * 1. Register components: PortalBridge.register("Name", Component)
- *    Or lazy: PortalBridge.registerLazy("Name", () => import("./Component"))
- * 2. Place <PortalBridge /> in your React tree
- * 3. Web components with component="Name" will have portals rendered into them
+ * 1. Register direct: PortalBridge.register("Name", Component)
+ * 2. Register lazy: PortalBridge.registerLazy("Name", () => import("./Component"), <Fallback />)
+ * 3. Place <PortalBridge /> in your React tree
  */
 
-import { useEffect, useState, type ComponentType } from "react";
+import { Suspense, lazy, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { ReactWrapper, type WrapperMountDetail } from "./ReactWrapper";
 
-// Lazy loader type - function that returns a promise of a module with default export
-type LazyLoader = () => Promise<{ default: ComponentType<any> }>;
-
-// Component registry - maps names to React components (direct)
+// Component registry - maps names to React components (can be lazy!)
 const componentRegistry = new Map<string, ComponentType<any>>();
 
-// Lazy loader registry - maps names to lazy loaders
-const lazyRegistry = new Map<string, LazyLoader>();
+// Fallback registry - maps names to Suspense fallback elements
+const fallbackRegistry = new Map<string, ReactNode>();
 
-// Cache for resolved lazy components
-const resolvedComponents = new Map<string, ComponentType<any>>();
+// Default fallback
+const DefaultFallback = () => (
+  <div style={{
+    padding: "16px",
+    background: "#f3f4f6",
+    borderRadius: "8px",
+    animation: "pulse 2s infinite"
+  }}>
+    <div style={{ height: "16px", background: "#e5e7eb", borderRadius: "4px", marginBottom: "8px", width: "60%" }} />
+    <div style={{ height: "40px", background: "#e5e7eb", borderRadius: "4px" }} />
+    <style>{`@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }`}</style>
+  </div>
+);
 
 interface PortalTargetData {
   id: string;
   slot: HTMLElement;
   component: string;
   props: Record<string, any>;
-  element: ReactWrapper; // Keep reference for fallback control
 }
 
-// Inner component that handles a single portal target (with lazy loading)
+// Inner component that renders a single portal with Suspense
 function PortalTarget({ target }: { target: PortalTargetData }) {
-  const [Component, setComponent] = useState<ComponentType<any> | null>(() => {
-    // Check if already resolved (from lazy)
-    const resolved = resolvedComponents.get(target.component);
-    if (resolved) return resolved;
+  const Component = componentRegistry.get(target.component);
 
-    // Check direct registry
-    const direct = componentRegistry.get(target.component);
-    if (direct) return direct;
-
-    return null; // Will load async if lazy
-  });
-
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // Hide fallback whenever we have a component ready
-  useEffect(() => {
-    if (Component) {
-      target.element.hideFallback();
-    }
-  }, [Component, target.element]);
-
-  // Load lazy components
-  useEffect(() => {
-    // If we already have a component, nothing more to do
-    if (Component) return;
-
-    // Check if it's in the lazy registry
-    const lazyLoader = lazyRegistry.get(target.component);
-    if (lazyLoader) {
-      setLoading(true);
-      // While loading, the DSD fallback in the web component stays visible!
-      lazyLoader()
-        .then((module) => {
-          const resolved = module.default;
-          resolvedComponents.set(target.component, resolved);
-          setComponent(() => resolved);
-          setLoading(false);
-        })
-        .catch((err) => {
-          console.error(`PortalBridge: Failed to load "${target.component}"`, err);
-          setError(`Failed to load: ${err.message}`);
-          setLoading(false);
-        });
-    } else if (!componentRegistry.has(target.component)) {
-      setError(`Component "${target.component}" not registered`);
-    }
-  }, [target.component, Component]);
-
-  if (error) {
-    target.element.hideFallback();
+  if (!Component) {
     return createPortal(
-      <div style={{ color: "red", padding: "8px" }}>⚠️ {error}</div>,
+      <div style={{ color: "red", padding: "8px" }}>
+        ⚠️ Component "{target.component}" not registered
+      </div>,
       target.slot
     );
   }
 
-  // While loading lazy, render nothing - let the DSD fallback show!
-  if (loading) {
-    return null;
-  }
+  const fallback = fallbackRegistry.get(target.component) ?? <DefaultFallback />;
 
-  // No component found at all
-  if (!Component) {
-    return null;
-  }
-
-  return createPortal(<Component {...target.props} />, target.slot);
+  return createPortal(
+    <Suspense fallback={fallback}>
+      <Component {...target.props} />
+    </Suspense>,
+    target.slot
+  );
 }
 
 export function PortalBridge() {
-  const [targets, setTargets] = useState<Map<string, PortalTargetData>>(
-    new Map()
-  );
+  const [targets, setTargets] = useState<Map<string, PortalTargetData>>(new Map());
 
   useEffect(() => {
-    // Subscribe to mount events
     const unsubMount = ReactWrapper.onMount((detail: WrapperMountDetail) => {
       setTargets((prev) => {
         const next = new Map(prev);
@@ -120,13 +73,11 @@ export function PortalBridge() {
           slot: detail.slot,
           component: detail.component,
           props: detail.props,
-          element: detail.element, // Store reference for fallback control
         });
         return next;
       });
     });
 
-    // Subscribe to unmount events
     const unsubUnmount = ReactWrapper.onUnmount((element: ReactWrapper) => {
       setTargets((prev) => {
         const next = new Map(prev);
@@ -141,7 +92,6 @@ export function PortalBridge() {
     };
   }, []);
 
-  // Render portal targets
   return (
     <>
       {Array.from(targets.values()).map((target) => (
@@ -152,33 +102,31 @@ export function PortalBridge() {
 }
 
 /**
- * Register a React component for portal rendering (direct, immediate)
- *
- * @example
- * PortalBridge.register("MyComponent", MyComponent);
+ * Register a direct (non-lazy) component
  */
 PortalBridge.register = (name: string, component: ComponentType<any>) => {
   componentRegistry.set(name, component);
 };
 
 /**
- * Register a lazy-loaded React component
- *
- * @example
- * PortalBridge.registerLazy("HeavyComponent", () => import("./HeavyComponent"));
+ * Register a lazy component with optional fallback
+ * The import() only happens when the component is first rendered!
  */
-PortalBridge.registerLazy = (name: string, loader: LazyLoader) => {
-  lazyRegistry.set(name, loader);
+PortalBridge.registerLazy = (
+  name: string,
+  loader: () => Promise<{ default: ComponentType<any> }>,
+  fallback?: ReactNode
+) => {
+  // React.lazy() wraps the loader - still doesn't call it until render
+  componentRegistry.set(name, lazy(loader));
+  if (fallback) {
+    fallbackRegistry.set(name, fallback);
+  }
 };
 
 /**
- * Get a registered component (only returns if already resolved)
+ * Set a custom fallback for any component's Suspense boundary
  */
-PortalBridge.getComponent = (name: string): ComponentType<any> | undefined => {
-  // First check resolved cache (from lazy)
-  const resolved = resolvedComponents.get(name);
-  if (resolved) return resolved;
-
-  // Then check direct registry
-  return componentRegistry.get(name);
+PortalBridge.setFallback = (name: string, fallback: ReactNode) => {
+  fallbackRegistry.set(name, fallback);
 };

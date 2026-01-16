@@ -5,6 +5,10 @@ import { useState, useEffect } from "react";
  * include a charting library like Chart.js, Recharts, etc.
  */
 
+interface ChatResponseLazyProps {
+  title?: string;
+}
+
 // Simulate some heavy computation on mount
 function useHeavyComputation() {
   const [data, setData] = useState<number[]>([]);
@@ -18,14 +22,14 @@ function useHeavyComputation() {
   return data;
 }
 
-export default function ChatResponseLazy() {
+export default function ChatResponseLazy({ title = "Chart Data" }: ChatResponseLazyProps) {
   const data = useHeavyComputation();
   const maxValue = Math.max(...data, 1);
 
   return (
     <div style={{ padding: "16px", background: "#1e293b", borderRadius: "8px", color: "white" }}>
       <h3 style={{ margin: "0 0 12px 0", fontSize: "14px", fontWeight: "bold" }}>
-        📊 Heavy Chart Component (Lazy Loaded!)
+        📊 {title} (Lazy Loaded!)
       </h3>
 
       <div style={{ display: "flex", alignItems: "flex-end", gap: "4px", height: "100px" }}>

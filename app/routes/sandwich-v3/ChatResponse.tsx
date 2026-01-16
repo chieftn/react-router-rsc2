@@ -37,6 +37,7 @@ PortalBridge.registerLazy(
 );
 
 // Simple HTML - no inline fallbacks needed, Suspense handles it!
+// Props are passed as JSON in the "props" attribute!
 export const responseHtml = `
   <div style="border: 3px dashed #f59e0b; padding: 16px; border-radius: 8px; background: #fffbeb;">
     <div style="background: #f59e0b; color: white; padding: 8px 16px; border-radius: 6px; display: inline-block; margin-bottom: 12px; font-weight: bold;">
@@ -48,10 +49,12 @@ export const responseHtml = `
     <react-portal-wrapper
       label="🧩 Direct Component"
       component="ChatResponseInner"
+      props='{"message": "Hello from HTML props!"}'
     ></react-portal-wrapper>
     <react-portal-wrapper
       label="🧩 Lazy + Suspense"
       component="ChatResponseHeavy"
+      props='{"title": "Monthly Sales"}'
     ></react-portal-wrapper>
   </div>
 `;

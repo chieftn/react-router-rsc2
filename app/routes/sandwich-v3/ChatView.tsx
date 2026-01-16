@@ -1,14 +1,23 @@
+import { useState} from 'react';
 import { ChatResponse, responseHtml } from "./ChatResponse";
 
-export const ChatView: React.FC = () => {
+const ChatView: React.FC = () => {
+    const [count, setCount] = useState(0);
+
     return (
         <div>
             <div>
                 <span>React Component</span>
-                <ChatResponse
-                    response={{ html: responseHtml }}
-                />
+                {Array.from({ length: count }, (_, i) => (
+                    <ChatResponse
+                        key={i}
+                        response={{ html: responseHtml }}
+                    />
+                ))}
             </div>
+            <button onClick={() => setCount((prev) => prev + 1) }>Add</button>
         </div>
     );
 };
+
+export default ChatView;

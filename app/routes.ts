@@ -8,7 +8,7 @@ export default [
         route('createElement', 'routes/createElement.tsx'),
         route('sandwich-v1', 'routes/sandwich-v1/index.tsx'),
         route('sandwich-v2', 'routes/sandwich-v2/index.tsx'),
-        route('sandwich-v3', 'routes/sandwich-v3/index.tsx'),
+        route('sandwich-v3', 'routes/sandwich-v3/ChatView.tsx'),
         route('webcomponent', 'routes/webComponentDemo/index.tsx')
     ]),
     route('api/messages', 'routes/api.messages.tsx'),

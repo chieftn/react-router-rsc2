@@ -1,37 +1,54 @@
 /**
- * ReactWrapper - A basic web component that provides a slot for React content
+ * ReactWrapper - A framework-agnostic web component
  *
- * This is the "vanilla layer" - a framework-agnostic web component
- * that can host React components rendered via portal or createRoot.
+ * This web component:
+ * 1. Renders a shell with a slot for content
+ * 2. Emits 'react-wrapper-mount' event when connected
+ * 3. Emits 'react-wrapper-unmount' event when disconnected
+ * 4. Has a static observer pattern for React to subscribe
+ *
+ * React listens and creates portals into the slots.
+ * The web component knows NOTHING about React!
  */
-
-import { ComponentType } from "react";
-import { createRoot, Root } from "react-dom/client";
-import { createElement } from "react";
 
 // Avoid "HTMLElement is not defined" during SSR
 const isBrowser = typeof window !== "undefined";
 const BaseElement = isBrowser ? HTMLElement : (class {} as typeof HTMLElement);
 
-// Component registry
-const componentRegistry = new Map<string, ComponentType<any>>();
+export interface WrapperMountDetail {
+  element: ReactWrapper;
+  slot: HTMLElement;
+  component: string;
+  props: Record<string, any>;
+}
+
+type MountListener = (detail: WrapperMountDetail) => void;
+type UnmountListener = (element: ReactWrapper) => void;
+
+// Observer registry
+const mountListeners = new Set<MountListener>();
+const unmountListeners = new Set<UnmountListener>();
+
+let instanceCounter = 0;
 
 export class ReactWrapper extends BaseElement {
-  private slot: HTMLDivElement | null = null;
-  private reactRoot: Root | null = null;
+  private portalSlot: HTMLDivElement | null = null;
+  private instanceId: string;
 
   /**
-   * Register a React component for use in HTML
+   * Subscribe to mount events
    */
-  static register(name: string, component: ComponentType<any>) {
-    componentRegistry.set(name, component);
+  static onMount(listener: MountListener): () => void {
+    mountListeners.add(listener);
+    return () => mountListeners.delete(listener);
   }
 
   /**
-   * Get a registered component by name
+   * Subscribe to unmount events
    */
-  static getComponent(name: string): ComponentType<any> | undefined {
-    return componentRegistry.get(name);
+  static onUnmount(listener: UnmountListener): () => void {
+    unmountListeners.add(listener);
+    return () => unmountListeners.delete(listener);
   }
 
   static get observedAttributes() {
@@ -40,24 +57,21 @@ export class ReactWrapper extends BaseElement {
 
   constructor() {
     super();
+    this.instanceId = `react-wrapper-${++instanceCounter}`;
+  }
+
+  get id() {
+    return this.instanceId;
   }
 
   connectedCallback() {
     this.render();
-
-    // If component attribute is set, auto-mount React
-    const componentName = this.getAttribute("component");
-    if (componentName) {
-      this.mountComponent(componentName);
-    }
+    this.notifyMount();
   }
 
   disconnectedCallback() {
-    if (this.reactRoot) {
-      this.reactRoot.unmount();
-      this.reactRoot = null;
-    }
-    this.slot = null;
+    this.notifyUnmount();
+    this.portalSlot = null;
   }
 
   attributeChangedCallback(
@@ -67,13 +81,10 @@ export class ReactWrapper extends BaseElement {
   ) {
     if (oldValue !== newValue && this.isConnected) {
       if (name === "component" || name === "props") {
-        const componentName = this.getAttribute("component");
-        if (componentName) {
-          this.mountComponent(componentName);
-        }
-      } else if (!this.reactRoot) {
-        this.render();
+        // Re-notify with updated props
+        this.notifyMount();
       }
+      // Don't re-render shell - it would destroy the portal
     }
   }
 
@@ -81,43 +92,70 @@ export class ReactWrapper extends BaseElement {
    * Get the slot element for React to render into
    */
   getSlot(): HTMLDivElement | null {
-    return this.slot;
+    return this.portalSlot;
   }
 
   /**
-   * Mount a registered React component into the slot
+   * Parse props from attribute
    */
-  private mountComponent(name: string) {
-    const Component = ReactWrapper.getComponent(name);
-    if (!Component) {
-      console.warn(`ReactWrapper: Component "${name}" not registered`);
-      return;
-    }
-
-    // Parse props from attribute
-    let props = {};
+  private parseProps(): Record<string, any> {
     const propsAttr = this.getAttribute("props");
     if (propsAttr) {
       try {
-        props = JSON.parse(propsAttr);
+        return JSON.parse(propsAttr);
       } catch (e) {
         console.error("ReactWrapper: Invalid props JSON", e);
       }
     }
+    return {};
+  }
 
-    // Create or reuse React root
-    if (!this.reactRoot && this.slot) {
-      this.reactRoot = createRoot(this.slot);
-    }
+  /**
+   * Notify listeners that this wrapper has mounted
+   */
+  private notifyMount() {
+    const component = this.getAttribute("component") || "";
+    const props = this.parseProps();
 
-    // Render the component
-    if (this.reactRoot) {
-      this.reactRoot.render(createElement(Component, props));
+    if (this.portalSlot) {
+      const detail: WrapperMountDetail = {
+        element: this,
+        slot: this.portalSlot,
+        component,
+        props,
+      };
+
+      // Notify static observers
+      mountListeners.forEach((listener) => listener(detail));
+
+      // Also emit DOM event
+      this.dispatchEvent(
+        new CustomEvent("react-wrapper-mount", {
+          bubbles: true,
+          detail,
+        })
+      );
     }
   }
 
   /**
-   * Update props on the mounted component
+   * Notify listeners that this wrapper is unmounting
+   */
+  private notifyUnmount() {
+    // Notify static observers
+    unmountListeners.forEach((listener) => listener(this));
+
+    // Also emit DOM event
+    this.dispatchEvent(
+      new CustomEvent("react-wrapper-unmount", {
+        bubbles: true,
+        detail: { element: this },
+      })
+    );
+  }
+
+  /**
+   * Update props (triggers re-mount notification)
    */
   updateProps(newProps: Record<string, any>) {
     this.setAttribute("props", JSON.stringify(newProps));
@@ -148,7 +186,7 @@ export class ReactWrapper extends BaseElement {
       </div>
     `;
 
-    this.slot = this.querySelector(".react-slot");
+    this.portalSlot = this.querySelector(".react-slot");
   }
 }
 

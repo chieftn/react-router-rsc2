@@ -1,5 +1,10 @@
 import { useRef, useEffect } from "react";
-import { ReactWrapper } from "./ReactWrapper";
+import "./ReactWrapper"; // registers the custom element
+import { PortalBridge } from "./PortalBridge";
+import { ChatResponseInner } from "./ChatResponseInner";
+
+// Register ChatResponseInner with the portal bridge
+PortalBridge.register("ChatResponseInner", ChatResponseInner);
 
 // Raw HTML with web component that auto-mounts React!
 export const responseHtml = `
@@ -8,11 +13,11 @@ export const responseHtml = `
       🥬 VANILLA HTML (via ref)
     </div>
     <p style="color: #92400e; margin: 0 0 12px 0;">
-      This web component auto-mounts its React component:
+      This web component emits an event, React listens and portals in:
     </p>
     <react-portal-wrapper
-      label="🧩 Self-Mounting Web Component"
-      component="ChatResponse"
+      label="🧩 Event-Driven Portal"
+      component="ChatResponseInner"
     ></react-portal-wrapper>
   </div>
 `;
@@ -22,26 +27,6 @@ interface ChatResponseProps {
     html: string;
   };
 }
-
-// The actual content component that gets rendered inside the web component
-const ChatResponseContent: React.FC<ChatResponseProps> = ({ response }) => {
-  return (
-    <div style={{ padding: "8px", background: "#fff", borderRadius: "4px" }}>
-      <p style={{ margin: 0, color: "#333" }}>
-        ✅ ChatResponse mounted via ReactWrapper!
-      </p>
-      {response?.html && (
-        <div
-          style={{ marginTop: "8px" }}
-          dangerouslySetInnerHTML={{ __html: response.html }}
-        />
-      )}
-    </div>
-  );
-};
-
-// Register ChatResponseContent with the web component
-ReactWrapper.register("ChatResponse", ChatResponseContent);
 
 // Main export - injects HTML containing the web component
 export const ChatResponse: React.FC<ChatResponseProps> = ({ response }) => {
@@ -53,5 +38,10 @@ export const ChatResponse: React.FC<ChatResponseProps> = ({ response }) => {
     }
   }, [response?.html]);
 
-  return <div ref={containerRef} />;
+  return (
+    <>
+      <PortalBridge />
+      <div ref={containerRef} />
+    </>
+  );
 };

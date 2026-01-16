@@ -4,6 +4,7 @@
  *
  * Usage:
  * 1. Register components: PortalBridge.register("Name", Component)
+ *    Or lazy: PortalBridge.registerLazy("Name", () => import("./Component"))
  * 2. Place <PortalBridge /> in your React tree
  * 3. Web components with component="Name" will have portals rendered into them
  */
@@ -12,18 +13,88 @@ import { useEffect, useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { ReactWrapper, type WrapperMountDetail } from "./ReactWrapper";
 
-// Component registry - maps names to React components
+// Lazy loader type - function that returns a promise of a module with default export
+type LazyLoader = () => Promise<{ default: ComponentType<any> }>;
+
+// Component registry - maps names to React components (direct)
 const componentRegistry = new Map<string, ComponentType<any>>();
 
-interface PortalTarget {
+// Lazy loader registry - maps names to lazy loaders
+const lazyRegistry = new Map<string, LazyLoader>();
+
+// Cache for resolved lazy components
+const resolvedComponents = new Map<string, ComponentType<any>>();
+
+interface PortalTargetData {
   id: string;
   slot: HTMLElement;
   component: string;
   props: Record<string, any>;
 }
 
+// Inner component that handles a single portal target (with lazy loading)
+function PortalTarget({ target }: { target: PortalTargetData }) {
+  const [Component, setComponent] = useState<ComponentType<any> | null>(() => {
+    // Check if already resolved (from lazy)
+    const resolved = resolvedComponents.get(target.component);
+    if (resolved) return resolved;
+
+    // Check direct registry
+    const direct = componentRegistry.get(target.component);
+    if (direct) return direct;
+
+    return null; // Will load async if lazy
+  });
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // If we already have a component, nothing to do
+    if (Component) return;
+
+    // Check if it's in the lazy registry
+    const lazyLoader = lazyRegistry.get(target.component);
+    if (lazyLoader) {
+      setLoading(true);
+      lazyLoader()
+        .then((module) => {
+          const resolved = module.default;
+          resolvedComponents.set(target.component, resolved);
+          setComponent(() => resolved);
+          setLoading(false);
+        })
+        .catch((err) => {
+          console.error(`PortalBridge: Failed to load "${target.component}"`, err);
+          setError(`Failed to load: ${err.message}`);
+          setLoading(false);
+        });
+    } else if (!componentRegistry.has(target.component)) {
+      setError(`Component "${target.component}" not registered`);
+    }
+  }, [target.component, Component]);
+
+  if (error) {
+    return createPortal(
+      <div style={{ color: "red", padding: "8px" }}>⚠️ {error}</div>,
+      target.slot
+    );
+  }
+
+  if (loading || !Component) {
+    return createPortal(
+      <div style={{ color: "#666", padding: "8px" }}>Loading...</div>,
+      target.slot
+    );
+  }
+
+  return createPortal(<Component {...target.props} />, target.slot);
+}
+
 export function PortalBridge() {
-  const [targets, setTargets] = useState<Map<string, PortalTarget>>(new Map());
+  const [targets, setTargets] = useState<Map<string, PortalTargetData>>(
+    new Map()
+  );
 
   useEffect(() => {
     // Subscribe to mount events
@@ -55,33 +126,44 @@ export function PortalBridge() {
     };
   }, []);
 
-  // Render portals for each target
-  const portals = Array.from(targets.values()).map((target) => {
-    const Component = componentRegistry.get(target.component);
-    if (!Component) {
-      console.warn(`PortalBridge: Component "${target.component}" not registered`);
-      return null;
-    }
-
-    return createPortal(
-      <Component key={target.id} {...target.props} />,
-      target.slot
-    );
-  });
-
-  return <>{portals}</>;
+  // Render portal targets
+  return (
+    <>
+      {Array.from(targets.values()).map((target) => (
+        <PortalTarget key={target.id} target={target} />
+      ))}
+    </>
+  );
 }
 
 /**
- * Register a React component for portal rendering
+ * Register a React component for portal rendering (direct, immediate)
+ *
+ * @example
+ * PortalBridge.register("MyComponent", MyComponent);
  */
 PortalBridge.register = (name: string, component: ComponentType<any>) => {
   componentRegistry.set(name, component);
 };
 
 /**
- * Get a registered component
+ * Register a lazy-loaded React component
+ *
+ * @example
+ * PortalBridge.registerLazy("HeavyComponent", () => import("./HeavyComponent"));
+ */
+PortalBridge.registerLazy = (name: string, loader: LazyLoader) => {
+  lazyRegistry.set(name, loader);
+};
+
+/**
+ * Get a registered component (only returns if already resolved)
  */
 PortalBridge.getComponent = (name: string): ComponentType<any> | undefined => {
+  // First check resolved cache (from lazy)
+  const resolved = resolvedComponents.get(name);
+  if (resolved) return resolved;
+
+  // Then check direct registry
   return componentRegistry.get(name);
 };

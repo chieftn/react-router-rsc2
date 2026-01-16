@@ -1,9 +1,12 @@
 import { useRef, useEffect } from "react";
-import { PortalBridge } from "./PortalBridge";
+import { PortalBridge } from './PortalBridge';
 import { ChatResponseInner } from "./ChatResponseInner";
 
-// Register ChatResponseInner with the portal bridge
+// Register ChatResponseInner with the portal bridge (direct)
 PortalBridge.register("ChatResponseInner", ChatResponseInner);
+
+// Register HeavyChart with lazy loading - only loads when first used!
+PortalBridge.registerLazy("ChatResponseHeavy", () => import("./ChatResponseLazy"));
 
 // Raw HTML with web component that auto-mounts React!
 export const responseHtml = `
@@ -17,6 +20,10 @@ export const responseHtml = `
     <react-portal-wrapper
       label="🧩 Event-Driven Portal"
       component="ChatResponseInner"
+    ></react-portal-wrapper>
+    <react-portal-wrapper
+      label="🧩 Event-Driven Portal Lazy"
+      component="ChatResponseHeavy"
     ></react-portal-wrapper>
   </div>
 `;

@@ -57,8 +57,14 @@ export class PortalHostElement extends BaseElement {
    * Called when the element is added to the DOM
    */
   connectedCallback() {
+    console.log("connectedCallback, reactRoot:", this.reactRoot);
     this._useShadow = this.hasAttribute('use-shadow');
-    this.render();
+    
+    // Only render shell if we haven't already (attributeChangedCallback may have done it)
+    if (!this.portalSlot) {
+      this.render();
+    }
+    console.log("After render, portalSlot:", this.portalSlot);
 
     // If component attribute is set, auto-mount React
     const componentName = this.getAttribute('component');
@@ -94,6 +100,7 @@ export class PortalHostElement extends BaseElement {
    * Called when observed attributes change
    */
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
+    console.log("attributeChangedCallback:", name, "isConnected:", this.isConnected, "portalSlot:", this.portalSlot);
     if (oldValue !== newValue && this.isConnected) {
       if (name === 'component' || name === 'props') {
         // Re-mount component with new props
@@ -114,6 +121,8 @@ export class PortalHostElement extends BaseElement {
    * Mount a registered React component into the portal slot
    */
   private mountComponent(name: string) {
+    console.log("mountComponent:", name, "portalSlot:", this.portalSlot, "reactRoot:", this.reactRoot);
+    
     const Component = PortalHostElement.getComponent(name);
     if (!Component) {
       console.warn(`PortalHostElement: Component "${name}" not registered`);

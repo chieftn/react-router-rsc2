@@ -1,47 +1,51 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Link } from "react-router";
 import { InnerReactComponent } from "./InnerReactComponent";
-import "./PortalHostElement"; // Self-bootstrapping - registers <portal-host-element>
+import { PortalHostElement } from "./PortalHostElement";
 
-// Raw HTML with web component directly inside
+// Register components for use in HTML
+PortalHostElement.register("InnerReact", InnerReactComponent);
+
+// Raw HTML with web component that auto-mounts React!
 const vanillaHtml = `
   <div style="border: 3px dashed #f59e0b; padding: 16px; border-radius: 8px; background: #fffbeb;">
     <div style="background: #f59e0b; color: white; padding: 8px 16px; border-radius: 6px; display: inline-block; margin-bottom: 12px; font-weight: bold;">
       🥬 VANILLA HTML (via ref)
     </div>
     <p style="color: #92400e; margin: 0 0 12px 0;">
-      This HTML contains a web component tag directly:
+      This web component auto-mounts its React component:
     </p>
-    <portal-host-element label="🧩 Web Component (in raw HTML)"></portal-host-element>
+    <portal-host-element
+      label="🧩 Self-Mounting Web Component"
+      component="InnerReact"
+      props='{"message":"Hello from HTML!","outerCount":0}'
+    ></portal-host-element>
   </div>
 `;
 
 export default function ReactSandwichDemo() {
   const vanillaContainerRef = useRef<HTMLDivElement>(null);
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
 
-  // Shared state passed to inner React
-  const [message, setMessage] = useState("Hello from the sandwich!");
+  // State for updating props
+  const [message, setMessage] = useState("Hello from HTML!");
   const [renderCount, setRenderCount] = useState(0);
 
-  // Inject vanilla HTML once, then get portal target
+  // Inject vanilla HTML once
   useEffect(() => {
     if (vanillaContainerRef.current && !vanillaContainerRef.current.innerHTML) {
       vanillaContainerRef.current.innerHTML = vanillaHtml;
-
-      // Get portal target after HTML is injected
-      setTimeout(() => {
-        const el = document.querySelector("portal-host-element") as any;
-        const target = el?.getPortalTarget?.();
-        if (target) {
-          setPortalTarget(target);
-        }
-      }, 0);
     }
   }, []);
+
+  // Update web component props when state changes
+  useEffect(() => {
+    const el = document.querySelector("portal-host-element") as any;
+    if (el?.updateProps) {
+      el.updateProps({ message, outerCount: renderCount });
+    }
+  }, [message, renderCount]);
 
   const handleRender = () => {
     setRenderCount(c => c + 1);
@@ -116,11 +120,7 @@ export default function ReactSandwichDemo() {
         {/* Vanilla HTML layer - injected once via ref */}
         <div ref={vanillaContainerRef} />
 
-        {/* Inner React via portal */}
-        {portalTarget && createPortal(
-          <InnerReactComponent message={message} outerCount={renderCount} />,
-          portalTarget
-        )}
+        {/* React is auto-mounted by the web component via registry! */}
 
         {/* Architecture explanation */}
         <div style={{
@@ -131,11 +131,11 @@ export default function ReactSandwichDemo() {
         }}>
           <h3 style={{ margin: "0 0 8px 0" }}>How it works:</h3>
           <ol style={{ margin: 0, paddingLeft: "20px", lineHeight: "1.8" }}>
-            <li><strong>Outer React</strong> - This component renders normally</li>
-            <li><strong>ref + innerHTML</strong> - Injects raw HTML once (not dangerouslySetInnerHTML)</li>
-            <li><strong>Browser</strong> - Upgrades the custom element tag when JS loads</li>
-            <li><strong>createPortal()</strong> - Renders inner React into the web component</li>
-            <li>✅ <em>Same React tree - shared context, automatic updates!</em></li>
+            <li><strong>Register</strong> - <code>PortalHostElement.register("InnerReact", Component)</code></li>
+            <li><strong>HTML</strong> - <code>&lt;portal-host-element component="InnerReact" props="..."&gt;</code></li>
+            <li><strong>Web Component</strong> - Auto-mounts React via createRoot</li>
+            <li><strong>Updates</strong> - <code>element.updateProps()</code> re-renders</li>
+            <li>🚀 <em>Drop-in React components in raw HTML!</em></li>
           </ol>
         </div>
       </div>

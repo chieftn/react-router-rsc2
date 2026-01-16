@@ -161,8 +161,38 @@ export class ReactWrapper extends BaseElement {
     this.setAttribute("props", JSON.stringify(newProps));
   }
 
+  /**
+   * Get the fallback element (for reading initial content)
+   */
+  getFallback(): HTMLElement | null {
+    return this.querySelector(".react-fallback");
+  }
+
+  /**
+   * Hide the fallback when React takes over
+   */
+  hideFallback() {
+    const fallback = this.getFallback();
+    if (fallback) {
+      fallback.style.display = "none";
+    }
+  }
+
+  /**
+   * Show the fallback (if React unmounts)
+   */
+  showFallback() {
+    const fallback = this.getFallback();
+    if (fallback) {
+      fallback.style.display = "";
+    }
+  }
+
   private render() {
     const label = this.getAttribute("label") || "🧩 React Wrapper";
+
+    // Preserve any existing innerHTML as fallback content
+    const existingContent = this.innerHTML.trim();
 
     this.innerHTML = `
       <div style="
@@ -182,6 +212,7 @@ export class ReactWrapper extends BaseElement {
           font-weight: bold;
           margin-bottom: 8px;
         ">${label}</span>
+        <div class="react-fallback">${existingContent}</div>
         <div class="react-slot"></div>
       </div>
     `;

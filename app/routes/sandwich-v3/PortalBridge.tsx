@@ -30,6 +30,7 @@ interface PortalTargetData {
   slot: HTMLElement;
   component: string;
   props: Record<string, any>;
+  element: ReactWrapper; // Keep reference for fallback control
 }
 
 // Inner component that handles a single portal target (with lazy loading)
@@ -49,14 +50,23 @@ function PortalTarget({ target }: { target: PortalTargetData }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Hide fallback whenever we have a component ready
   useEffect(() => {
-    // If we already have a component, nothing to do
+    if (Component) {
+      target.element.hideFallback();
+    }
+  }, [Component, target.element]);
+
+  // Load lazy components
+  useEffect(() => {
+    // If we already have a component, nothing more to do
     if (Component) return;
 
     // Check if it's in the lazy registry
     const lazyLoader = lazyRegistry.get(target.component);
     if (lazyLoader) {
       setLoading(true);
+      // While loading, the DSD fallback in the web component stays visible!
       lazyLoader()
         .then((module) => {
           const resolved = module.default;
@@ -75,17 +85,21 @@ function PortalTarget({ target }: { target: PortalTargetData }) {
   }, [target.component, Component]);
 
   if (error) {
+    target.element.hideFallback();
     return createPortal(
       <div style={{ color: "red", padding: "8px" }}>⚠️ {error}</div>,
       target.slot
     );
   }
 
-  if (loading || !Component) {
-    return createPortal(
-      <div style={{ color: "#666", padding: "8px" }}>Loading...</div>,
-      target.slot
-    );
+  // While loading lazy, render nothing - let the DSD fallback show!
+  if (loading) {
+    return null;
+  }
+
+  // No component found at all
+  if (!Component) {
+    return null;
   }
 
   return createPortal(<Component {...target.props} />, target.slot);
@@ -106,6 +120,7 @@ export function PortalBridge() {
           slot: detail.slot,
           component: detail.component,
           props: detail.props,
+          element: detail.element, // Store reference for fallback control
         });
         return next;
       });
